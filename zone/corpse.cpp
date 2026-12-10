@@ -333,7 +333,7 @@ Corpse::Corpse(Client* client, int32 in_rezexp, uint8 in_killedby) : Mob (
 	corpse_decay_timer(RuleI(Character, EmptyCorpseDecayTimeMS)),
 	corpse_rez_timer(RuleI(Character, CorpseResTimeMS)),
 	corpse_delay_timer(RuleI(NPC, CorpseUnlockTimer)),
-	corpse_graveyard_timer(zone->graveyard_timer() * 60000),
+	corpse_graveyard_timer(zone->CorpseGraveyardMinutes() * 60000),
 	loot_cooldown_timer(10)
 {
 	int i;
@@ -608,7 +608,7 @@ Corpse::Corpse(uint32 in_dbid, uint32 in_charid, const char* in_charname, LootIt
 	corpse_decay_timer(RuleI(Character, EmptyCorpseDecayTimeMS)),
 	corpse_rez_timer(RuleI(Character, CorpseResTimeMS)),
 	corpse_delay_timer(RuleI(NPC, CorpseUnlockTimer)),
-	corpse_graveyard_timer(zone->graveyard_timer() * 60000),
+	corpse_graveyard_timer(zone->CorpseGraveyardMinutes() * 60000),
 	loot_cooldown_timer(10)
 {
 	// The timer needs to know if the corpse has items or not before we actually apply the items

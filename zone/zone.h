@@ -182,6 +182,9 @@ public:
 	inline glm::vec4 GetGraveyardPoint() { return m_graveyard; }
 	inline const uint32& graveyard_id()	{ return m_graveyard_id; }
 	inline const uint16& graveyard_timer() { return m_graveyard_timer;  }
+	// Minutes before a player corpse is sent to the graveyard. A guild's open PVP window uses the same PVP graveyard
+	// time as the shared PVP instance (Quarm:PVPInstanceGraveyardTime); guild 1 already has it applied when the zone loads.
+	uint16	CorpseGraveyardMinutes();
 	inline const uint32& GetMaxClients() { return m_max_clients; }
 	void	LoadAlternateAdvancement();
 	int		GetTotalAAs() { return totalAAs; }

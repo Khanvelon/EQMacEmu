@@ -2159,6 +2159,11 @@ void Zone::SetGuildInstanceRespawnsEnabled(uint32 target_guild_id, bool enabled,
 
 // Guild PVP instances: a guild leader opens a 24 hour PVP window with #pvpinstance start.
 // The only shared state is the data bucket "guild_pvp_instance:<guild_id>", which expires by itself.
+uint16 Zone::CorpseGraveyardMinutes()
+{
+	return guild_pvp_instance_active ? static_cast<uint16>(RuleI(Quarm, PVPInstanceGraveyardTime)) : m_graveyard_timer;
+}
+
 bool Zone::IsGuildPVPInstanceZone(uint32 zone_id)
 {
 	return zone_id == Zones::POTIMEA || zone_id == Zones::POTIMEB;

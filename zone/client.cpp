@@ -3143,6 +3143,15 @@ uint32 Client::GetPVPInstanceTarget() const {
 	return Zone::GuildPVPInstanceEnabledFor(guild_id) ? guild_id : 0;
 }
 
+void Client::MarkPVPInvader(uint32 host_guild_id) {
+	DataBucket::SetData(fmt::format("pvp_instance_invader:{}", CharacterID()), std::to_string(host_guild_id), "604800");
+}
+
+bool Client::IsFormerPVPInvader(uint32 host_guild_id) const {
+	const auto value = DataBucket::GetData(fmt::format("pvp_instance_invader:{}", CharacterID()));
+	return !value.empty() && Strings::IsNumber(value) && Strings::ToUnsignedInt(value) == host_guild_id;
+}
+
 void Client::SetPVPInstanceTarget(uint32 guild_id) {
 	DataBucket::SetData(fmt::format("pvp_instance_target:{}", CharacterID()), std::to_string(guild_id), "86400");
 }

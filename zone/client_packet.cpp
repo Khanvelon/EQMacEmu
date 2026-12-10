@@ -712,6 +712,20 @@ void Client::CompleteConnect()
 		Message(Chat::Red, "You are running on an older version of the client. Please run the patcher or manually download the server files.");
 	}
 
+	// An invader who camped in a guild's PVP instance may return to it while the window is open (same instance, same
+	// access rules as the host). Once the window has ended it is the host's normal instance again, so they are drawn out.
+	if (zone && zone->GetGuildID() > 1 && zone->GetGuildID() != GUILD_NONE &&
+		Zone::IsGuildPVPInstanceZone(zone->GetZoneID()) && !zone->IsGuildPVPInstanceActive() &&
+		GuildID() != zone->GetGuildID() &&
+		!(GetRaid() && GetRaid()->GetLeaderGuildID() == zone->GetGuildID()) &&
+		Admin() < RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone) &&
+		IsFormerPVPInvader(zone->GetGuildID()))
+	{
+		Message(Chat::Yellow, "The thread of time has mended and the strife here has ended. You are drawn out.");
+		ReturnToTranquility();
+		return;
+	}
+
 	//enforce some rules..
 	if (!CheckZoneAccessWithGrace()) {
 		if (pop_raid_willing_grace_timer.Enabled()) {

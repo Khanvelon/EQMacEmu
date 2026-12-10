@@ -428,6 +428,10 @@ public:
 	// Guild id of the PVP instance this player joined with #pvpinstance join, or 0 if none / window closed.
 	uint32 GetPVPInstanceTarget() const;
 	void SetPVPInstanceTarget(uint32 guild_id);
+	// Remembers (7 days) that this player entered the given guild's PVP instance as an invader, so that a player who
+	// camps there and returns after the window has ended can be removed.
+	void MarkPVPInvader(uint32 host_guild_id);
+	bool IsFormerPVPInvader(uint32 host_guild_id) const;
 	bool SetGuildInstanceRespawnsEnabled(bool enabled);
 	inline bool GetGM() const { return m_pp.gm != 0; }
 

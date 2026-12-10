@@ -350,6 +350,7 @@ void Doors::HandleClick(Client* sender, uint8 trigger, bool floor_port)
 			if (pvp_guest_guild > 1 && pvp_guest_guild != sender->GuildID())
 			{
 				zoneguildid = pvp_guest_guild;
+				sender->MarkPVPInvader(pvp_guest_guild);
 			}
 			else if (!pvp_opted_in)
 			{
