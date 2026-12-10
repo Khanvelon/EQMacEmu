@@ -722,6 +722,7 @@ void Client::CompleteConnect()
 		IsFormerPVPInvader(zone->GetGuildID()))
 	{
 		Message(Chat::Yellow, "The thread of time has mended and the strife here has ended. You are drawn out.");
+		ClearPVPInvader();
 		ReturnToTranquility();
 		return;
 	}

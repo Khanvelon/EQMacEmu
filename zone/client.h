@@ -432,6 +432,7 @@ public:
 	// camps there and returns after the window has ended can be removed.
 	void MarkPVPInvader(uint32 host_guild_id);
 	bool IsFormerPVPInvader(uint32 host_guild_id) const;
+	void ClearPVPInvader();
 	bool SetGuildInstanceRespawnsEnabled(bool enabled);
 	inline bool GetGM() const { return m_pp.gm != 0; }
 

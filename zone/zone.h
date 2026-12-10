@@ -185,6 +185,9 @@ public:
 	// Minutes before a player corpse is sent to the graveyard. A guild's open PVP window uses the same PVP graveyard
 	// time as the shared PVP instance (Quarm:PVPInstanceGraveyardTime); guild 1 already has it applied when the zone loads.
 	uint16	CorpseGraveyardMinutes();
+	// NPC loot lockouts (npc_types.loot_lockout) apply only in ordinary guild instances: they are never created or
+	// enforced in the shared PVP instance (guild 1), the open world, or a guild instance while its PVP window is open.
+	bool	LootLockoutsEnabled() const;
 	inline const uint32& GetMaxClients() { return m_max_clients; }
 	void	LoadAlternateAdvancement();
 	int		GetTotalAAs() { return totalAAs; }

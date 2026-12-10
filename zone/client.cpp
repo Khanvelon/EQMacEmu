@@ -3147,6 +3147,10 @@ void Client::MarkPVPInvader(uint32 host_guild_id) {
 	DataBucket::SetData(fmt::format("pvp_instance_invader:{}", CharacterID()), std::to_string(host_guild_id), "604800");
 }
 
+void Client::ClearPVPInvader() {
+	DataBucket::DeleteData(fmt::format("pvp_instance_invader:{}", CharacterID()));
+}
+
 bool Client::IsFormerPVPInvader(uint32 host_guild_id) const {
 	const auto value = DataBucket::GetData(fmt::format("pvp_instance_invader:{}", CharacterID()));
 	return !value.empty() && Strings::IsNumber(value) && Strings::ToUnsignedInt(value) == host_guild_id;

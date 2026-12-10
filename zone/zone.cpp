@@ -2159,6 +2159,11 @@ void Zone::SetGuildInstanceRespawnsEnabled(uint32 target_guild_id, bool enabled,
 
 // Guild PVP instances: a guild leader opens a 24 hour PVP window with #pvpinstance start.
 // The only shared state is the data bucket "guild_pvp_instance:<guild_id>", which expires by itself.
+bool Zone::LootLockoutsEnabled() const
+{
+	return guildid != GUILD_NONE && guildid != 1 && !guild_pvp_instance_active;
+}
+
 uint16 Zone::CorpseGraveyardMinutes()
 {
 	return guild_pvp_instance_active ? static_cast<uint16>(RuleI(Quarm, PVPInstanceGraveyardTime)) : m_graveyard_timer;
@@ -2207,6 +2212,8 @@ void Zone::RefreshGuildPVPInstance()
 		client->Message(Chat::Red, want
 			? "Druzzil Ro's voice fills your mind. 'This thread of time has been opened to strife. I have drawn you out; enter again at your own risk.'"
 			: "Druzzil Ro's voice fills your mind. 'The thread of time has mended and strife has ended here. I have drawn you out.'");
+		if (!want)
+			client->ClearPVPInvader();   // evicted at the end of the window: nothing left to remember
 		client->MovePCGuildID(Zones::POTRANQUILITY, GUILD_NONE, -4.0f, -191.0f, -628.0f, 149.0f, 1);
 	}
 }

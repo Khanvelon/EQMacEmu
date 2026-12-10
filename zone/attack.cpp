@@ -2848,7 +2848,7 @@ void Mob::AddToHateList(Mob* other, int32 hate, int32 damage, bool bFrenzy, bool
 	if(other->GetSpecialAbility(SpecialAbility::BeingAggroImmunity))
 		return;
 
-	if (IsNPC() && other->IsClient() && zone && zone->GetGuildID() != GUILD_NONE && zone->GetGuildID() != 1)
+	if (IsNPC() && other->IsClient() && zone && zone->LootLockoutsEnabled())
 	{
 		if (CastToNPC()->loot_lockout_timer > 0)
 		{
@@ -2954,7 +2954,7 @@ void Mob::AddToHateList(Mob* other, int32 hate, int32 damage, bool bFrenzy, bool
 					memcpy(&record.lockout, &lootLockoutItr->second, sizeof(LootLockout));
 					// Same rule as the client check above: an NPC without a lockout timer never boots anyone,
 					// even if the owner still holds an old lockout for it in memory.
-					if (IsNPC() && CastToNPC()->loot_lockout_timer > 0 && zone && zone->GetGuildID() != GUILD_NONE && zone->GetGuildID() != 1 && lootLockoutItr->second.HasLockout(Timer::GetTimeSeconds()))
+					if (IsNPC() && CastToNPC()->loot_lockout_timer > 0 && zone && zone->LootLockoutsEnabled() && lootLockoutItr->second.HasLockout(Timer::GetTimeSeconds()))
 					{
 						petowner->CastToClient()->Message(Chat::Red, "You were locked out of %s. Sending you out.", GetCleanName());
 						petowner->CastToClient()->BootFromGuildInstance(true);
