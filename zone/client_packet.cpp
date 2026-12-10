@@ -788,7 +788,7 @@ void Client::CompleteConnect()
 	// This causes the client to accurately show a few bonus features like the correct debuff amounts caused by players.
 	auto* rule_sets_app = new EQApplicationPacket(OP_LogServer, sizeof(RuleSets_Struct));
 	RuleSets_Struct* rule_sets = (RuleSets_Struct*)rule_sets_app->pBuffer;
-	if (zone && zone->GetGuildID() == 1)
+	if (zone && zone->IsPVPRules())
 		rule_sets->enable_pvp = 1; // 1 is Rallos-like, 4 is Sullon-like (shouldn't use Sullon as it causes a lot of side-affects)
 	else
 		rule_sets->enable_pvp = (RuleI(World, PVPSettings));

@@ -711,7 +711,9 @@ void NPC::AddItem(uint32 itemid, int8 charges, bool equipitem, bool quest, const
 namespace {
 bool PVPZoneDoubleLootEnabled(bool raid)
 {
-	if (!zone || zone->GetGuildID() != 1) return false;
+	// Guild 1 and a guild's PVP-armed Plane of Time instance share the same admin-controlled
+	// per-zone loot lists (managed with #pvpzone), keyed by zone short name.
+	if (!zone || !zone->IsPVPRules()) return false;
 	static std::string normal_zones;
 	static std::string raid_zones;
 	static auto refresh_at = std::chrono::steady_clock::time_point{};

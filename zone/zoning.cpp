@@ -1390,7 +1390,8 @@ bool Client::CanBeInZone(uint32 zoneid, uint32 guild_id, bool* raid_access_denie
 
 	if (RuleB(Quarm, EnableGuildZoneRequirementOnEntry))
 	{
-		if (target_zone_guild_id != GUILD_NONE)
+		// An open guild PVP window is open to invaders: skip the guild-membership raid requirement.
+		if (target_zone_guild_id != GUILD_NONE && !zone->IsGuildPVPInstanceActive())
 		{
 			if (GuildID() != target_zone_guild_id)
 			{
@@ -1487,7 +1488,8 @@ bool Client::CheckZoneAccessWithGrace()
 		(zone && zone->GetGuildID() != GUILD_NONE && Admin() >= RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone));
 
 	if (allowed && planar && !staff && pop_raid_willing_combat_recheck &&
-		RuleB(Quarm, AllowGuildInstanceBoot) && zone->GetGuildID() != GUILD_NONE && zone->GetGuildID() != 1) {
+		RuleB(Quarm, AllowGuildInstanceBoot) && zone->GetGuildID() != GUILD_NONE && zone->GetGuildID() != 1 &&
+		!zone->IsGuildPVPInstanceActive()) {
 		auto* raid = GetRaid();
 		if (!raid || !raid->CanRaidEngageRaidTarget(zone->GetGuildID())) {
 			allowed = false;

@@ -1603,7 +1603,7 @@ bool Client::Death(Mob* killerMob, int32 damage, uint16 spell, EQ::skills::Skill
 			}
 		}
 
-		else if (killerMob->IsClient() && zone->GetGuildID() == 1)
+		else if (killerMob->IsClient() && zone->IsPVPRules())
 		{
 			if (killerMob != this)
 			{
@@ -1664,7 +1664,7 @@ bool Client::Death(Mob* killerMob, int32 damage, uint16 spell, EQ::skills::Skill
 			killedby = Killed_DUEL;
 			Log(Logs::General, Logs::Death, "%s is in a duel and killedby is 0. This is likely an error due to pain and suffering, setting killedby to 3.", GetName());
 		}
-		else if(pvparea || zone->GetGuildID() == 1)
+		else if(pvparea || zone->IsPVPRules())
 		{
 			killedby = Killed_PVP;
 			Log(Logs::General, Logs::Death, "%s is in a PVP situation and killedby is 0. This is likely an error due to pain and suffering, setting killedby to 4.", GetName());

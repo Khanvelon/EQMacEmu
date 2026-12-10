@@ -1209,6 +1209,12 @@ bool Zone::Init(bool is_static) {
 		pvpzone = true;
 		reducedspawntimers = false;
 	}
+	else if (IsGuildPVPInstanceZone(GetZoneID()) && GuildPVPInstanceEnabledFor(guildid))
+	{
+		// Booted while the owning guild's PVP window is open (e.g. zone restart).
+		guild_pvp_instance_active = true;
+		pvpzone = true;
+	}
 
 	if (RuleManager::Instance()->GetActiveRulesetID() != default_ruleset)
 	{
@@ -1566,6 +1572,7 @@ uint32 Zone::CountAuth() {
 
 bool Zone::Process() {
 	spawn_conditions.Process();
+	RefreshGuildPVPInstance();
 
 	if(spawn2_timer.Check()) {
 		LinkedListIterator<Spawn2*> iterator(spawn2_list);
@@ -2146,6 +2153,55 @@ void Zone::SetGuildInstanceRespawnsEnabled(uint32 target_guild_id, bool enabled,
 		} else {
 			client->Message(Chat::Red, "Druzzil Ro's voice echoes in your mind, sorrowful and concerned. 'The threads of time are unstable here. I cannot risk the danger spreading to Norrath. Forgive me. I must send you to safety.'");
 		}
+		client->MovePCGuildID(Zones::POTRANQUILITY, GUILD_NONE, -4.0f, -191.0f, -628.0f, 149.0f, 1);
+	}
+}
+
+// Guild PVP instances: a guild leader opens a 24 hour PVP window with #pvpinstance start.
+// The only shared state is the data bucket "guild_pvp_instance:<guild_id>", which expires by itself.
+bool Zone::IsGuildPVPInstanceZone(uint32 zone_id)
+{
+	return zone_id == Zones::POTIMEA || zone_id == Zones::POTIMEB;
+}
+
+bool Zone::GuildPVPInstanceEnabledFor(uint32 guild_id)
+{
+	if (guild_id <= 1 || guild_id == GUILD_NONE || !RuleB(Quarm, EnableGuildPVPInstance))
+		return false;
+
+	// GetData ignores expired buckets, so no cleanup is needed.
+	return !DataBucket::GetData(fmt::format("guild_pvp_instance:{}", guild_id)).empty();
+}
+
+// Called from Zone::Process. Polls the bucket every few seconds (same pattern as GuildOneQuakeEnabled).
+void Zone::RefreshGuildPVPInstance()
+{
+	if (GetGuildID() <= 1 || GetGuildID() == GUILD_NONE || !IsGuildPVPInstanceZone(GetZoneID()))
+		return;
+
+	const uint32 now = Timer::GetTimeSeconds();
+	if (now < guild_pvp_instance_refresh)
+		return;
+	guild_pvp_instance_refresh = now + 5;
+
+	const bool want = GuildPVPInstanceEnabledFor(GetGuildID());
+	if (want == guild_pvp_instance_active)
+		return;
+
+	guild_pvp_instance_active = want;
+	pvpzone = want;
+
+	// The client only receives its PVP rules when it zones in, so everyone re-enters under the new rules.
+	std::list<Client*> clients;
+	entity_list.GetClientList(clients);
+	for (auto* client : clients) {
+		if (!client || client->Admin() >= RuleI(GM, MinStatusToZoneAnywhere) ||
+			client->Admin() >= RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone)) {
+			continue;
+		}
+		client->Message(Chat::Red, want
+			? "Druzzil Ro's voice fills your mind. 'This thread of time has been opened to strife. I have drawn you out; enter again at your own risk.'"
+			: "Druzzil Ro's voice fills your mind. 'The thread of time has mended and strife has ended here. I have drawn you out.'");
 		client->MovePCGuildID(Zones::POTRANQUILITY, GUILD_NONE, -4.0f, -191.0f, -628.0f, 149.0f, 1);
 	}
 }

@@ -425,6 +425,9 @@ public:
 
 	inline uint8 GetPVP() const { return m_pp.pvp; }
 	bool GetGuildInstanceRespawnsEnabled() const;
+	// Guild id of the PVP instance this player joined with #pvpinstance join, or 0 if none / window closed.
+	uint32 GetPVPInstanceTarget() const;
+	void SetPVPInstanceTarget(uint32 guild_id);
 	bool SetGuildInstanceRespawnsEnabled(bool enabled);
 	inline bool GetGM() const { return m_pp.gm != 0; }
 

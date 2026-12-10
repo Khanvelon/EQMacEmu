@@ -1,0 +1,144 @@
+#include "../client.h"
+#include "../worldserver.h"
+#include "../zone.h"
+#include "../data_bucket.h"
+#include "../guild_mgr.h"
+#include "../../common/guilds.h"
+#include "../../common/servertalk.h"
+#include "../../common/strings.h"
+#include <ctime>
+
+extern WorldServer worldserver;
+
+// Guild PVP windows for Plane of Time instances.
+//   #pvpinstance start             guild leader: open a 24 hour PVP window for your guild's Plane of Time instances
+//   #pvpinstance list              show guilds whose PVP window is open
+//   #pvpinstance join <guild>      consent to enter that guild's PVP instance (valid 24 hours)
+//
+// State lives in data buckets, which expire on their own:
+//   guild_pvp_instance:<guild_id>        window is open (value = who opened it), expires after 24h
+//   guild_pvp_instance_cd:<guild_id>     optional cooldown, see Quarm:GuildPVPInstanceCooldownHours
+//   pvp_instance_target:<character_id>   guild a player has chosen to enter, see Client::GetPVPInstanceTarget()
+// Zone::RefreshGuildPVPInstance() (zone.cpp) notices the bucket and flips the instance into PVP.
+
+namespace {
+constexpr int PVP_INSTANCE_SECONDS = 24 * 60 * 60;
+
+void PVPInstanceUsage(Client *c)
+{
+	c->Message(Chat::White, "#pvpinstance start - (guild leader) open a 24 hour PVP window for your guild's Plane of Time instances. It cannot be ended early.");
+	c->Message(Chat::White, "#pvpinstance list - show guilds whose PVP window is open");
+	c->Message(Chat::White, "#pvpinstance join <guild name> - choose a PVP instance to enter. Enter Plane of Time as usual; you will arrive in that guild's instance.");
+}
+
+std::string PVPInstanceTimeLeft(uint32 seconds)
+{
+	return fmt::format("{}h {}m", seconds / 3600, (seconds % 3600) / 60);
+}
+}
+
+void command_pvpinstance(Client *c, const Seperator *sep)
+{
+	if (!RuleB(Quarm, EnableGuildPVPInstance)) {
+		c->Message(Chat::Red, "Guild PVP instances are not enabled on this server.");
+		return;
+	}
+
+	const std::string sub = Strings::ToLower(sep->arg[1]);
+
+	if (sub == "start") {
+		const uint32 guild_id = c->GuildID();
+		if (guild_id <= 1 || guild_id == GUILD_NONE || c->GuildRank() != GUILD_LEADER) {
+			c->Message(Chat::Red, "Only a guild leader can open a guild PVP window.");
+			return;
+		}
+		if (!guild_mgr.IsGuildRaidEnabled(guild_id)) {
+			c->Message(Chat::Red, "Your guild does not have guild instances enabled.");
+			return;
+		}
+
+		const auto key = fmt::format("guild_pvp_instance:{}", guild_id);
+		if (!DataBucket::GetData(key).empty()) {
+			c->Message(Chat::Red, "%s", fmt::format(
+				"Your guild's PVP window is already open ({} left).",
+				PVPInstanceTimeLeft(Strings::ToUnsignedInt(DataBucket::GetDataRemaining(key)))
+			).c_str());
+			return;
+		}
+
+		const auto cooldown_key = fmt::format("guild_pvp_instance_cd:{}", guild_id);
+		if (!DataBucket::GetData(cooldown_key).empty()) {
+			c->Message(Chat::Red, "%s", fmt::format(
+				"Your guild must wait {} before opening another PVP window.",
+				PVPInstanceTimeLeft(Strings::ToUnsignedInt(DataBucket::GetDataRemaining(cooldown_key)))
+			).c_str());
+			return;
+		}
+
+		DataBucket::SetData(key, c->GetCleanName(), std::to_string(PVP_INSTANCE_SECONDS));
+
+		const int cooldown_hours = RuleI(Quarm, GuildPVPInstanceCooldownHours);
+		if (cooldown_hours > 0) {
+			DataBucket::SetData(cooldown_key, "1", std::to_string(cooldown_hours * 3600));
+		}
+
+		const std::string announcement = fmt::format(
+			"{} has opened your guild's thread of time to strife. For the next 24 hours your Plane of Time instances are PVP, "
+			"and other guilds may enter. Everyone inside will be drawn out and must enter again.",
+			c->GetCleanName()
+		);
+		worldserver.SendChannelMessage("Druzzil_Ro", ChatChannel_Guild, guild_id, 0, 100, announcement.c_str());
+		return;
+	}
+
+	if (sub == "list") {
+		auto results = database.QueryDatabase(
+			"SELECT `key`, `expires` FROM data_buckets "
+			"WHERE `key` LIKE 'guild_pvp_instance:%' AND (`expires` > UNIX_TIMESTAMP() OR `expires` = 0)"
+		);
+		if (!results.Success() || results.RowCount() == 0) {
+			c->Message(Chat::White, "No guild PVP windows are open.");
+			return;
+		}
+		c->Message(Chat::Lime, "Open guild PVP windows:");
+		const time_t now = time(nullptr);
+		for (auto row : results) {
+			const std::string key = row[0];
+			const auto colon = key.find(':');
+			if (colon == std::string::npos) continue;
+			const uint32 guild_id = Strings::ToUnsignedInt(key.substr(colon + 1));
+			const long long expires = Strings::ToBigInt(row[1]);
+			const std::string name = guild_mgr.GetGuildNameByID(guild_id);
+			c->Message(Chat::White, "%s", fmt::format(
+				"{} - {} left", name.empty() ? "Unknown guild" : name,
+				PVPInstanceTimeLeft(expires > now ? static_cast<uint32>(expires - now) : 0)
+			).c_str());
+		}
+		return;
+	}
+
+	if (sub == "join") {
+		if (!sep->arg[2][0]) {
+			PVPInstanceUsage(c);
+			return;
+		}
+		const uint32 guild_id = guild_mgr.GetGuildIDByName(sep->argplus[2]);
+		if (guild_id <= 1 || guild_id == GUILD_NONE || !Zone::GuildPVPInstanceEnabledFor(guild_id)) {
+			c->Message(Chat::Red, "That guild does not have an open PVP window. Use #pvpinstance list.");
+			return;
+		}
+		if (guild_id == c->GuildID()) {
+			c->Message(Chat::Red, "Your own guild's instance is entered the normal way.");
+			return;
+		}
+		c->SetPVPInstanceTarget(guild_id);
+		c->Message(Chat::Red, "%s", fmt::format(
+			"You will arrive in {}'s PVP instance when you next enter the Plane of Time. Anyone inside, including their guild and yours, can harm you. "
+			"This lasts until their window closes.",
+			guild_mgr.GetGuildNameByID(guild_id)
+		).c_str());
+		return;
+	}
+
+	PVPInstanceUsage(c);
+}

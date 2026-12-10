@@ -343,7 +343,15 @@ void Doors::HandleClick(Client* sender, uint8 trigger, bool floor_port)
 			if (!sender)
 				return;
 
-			if (!pvp_opted_in)
+			// Guest of another guild's PVP-armed Plane of Time instance (consent given with #pvpinstance join).
+			const uint32 pvp_guest_guild = (Zone::IsGuildPVPInstanceZone(zoneid) && sender->GuildID() != 1)
+				? sender->GetPVPInstanceTarget() : 0;
+
+			if (pvp_guest_guild > 1 && pvp_guest_guild != sender->GuildID())
+			{
+				zoneguildid = pvp_guest_guild;
+			}
+			else if (!pvp_opted_in)
 			{
 				Raid* player_raid = sender->GetRaid();
 				// A raid selects its leader's guild; solo members select their own.

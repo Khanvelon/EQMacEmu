@@ -3536,7 +3536,7 @@ void Corpse::CastRezz(uint16 spellid, Mob* Caster)
 		return;
 	}
 
-	if (zone && zone->GetGuildID() == 1 && Caster && Caster->IsClient())
+	if (zone && zone->IsPVPRules() && Caster && Caster->IsClient())
 	{
 		if (Caster->GetRaid())
 		{
@@ -3574,7 +3574,7 @@ void Corpse::CastRezz(uint16 spellid, Mob* Caster)
 
 	rezzable = db_rezzable;
 	IsRezzed(db_is_rezzed);
-	if (zone && zone->GetGuildID() == 1)
+	if (zone && zone->IsPVPRules())
 	{
 		rez_experience = 0;
 		gm_rez_experience = 0;

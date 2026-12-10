@@ -305,6 +305,7 @@ int command_init(void)
 
 		command_add("qtest", "QueryServ testing command.", AccountStatus::GMTester, command_qtest) ||
 		command_add("quaketrigger", "- [type_num (1 = Normal, 2 = PVP)] Triggers an earthquake manually", AccountStatus::GMImpossible, command_quaketrigger) ||
+		command_add("pvpinstance", "start | list | join [guild name] - Guild PVP windows for Plane of Time instances.", AccountStatus::Player, command_pvpinstance) ||
 		command_add("pvpzone", "Manage PVP zone access, loot, and experience bonuses.", AccountStatus::GMAdmin, command_pvpzone) ||
 		command_add("openworldraid", "Toggle natural open-world raid respawns separately for Luclin and PoP.", AccountStatus::GMAdmin, command_openworldraid) ||
 		command_add("popaltaccess", "Enable or disable Plane of Power alternate-access keys and quests.", AccountStatus::GMAdmin, command_popaltaccess) ||
@@ -1060,6 +1061,7 @@ void command_clearsaylink(Client *c, const Seperator *sep) {
 #include "gm_commands/push.cpp"
 #include "gm_commands/qtest.cpp"
 #include "gm_commands/quaketrigger.cpp"
+#include "gm_commands/pvpinstance.cpp"
 #include "gm_commands/raidaccept.cpp"
 #include "gm_commands/raidinvite.cpp"
 #include "gm_commands/raidloot.cpp"

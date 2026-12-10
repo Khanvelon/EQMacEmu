@@ -1295,7 +1295,7 @@ void Client::OPRezzAnswer(uint32 Action, uint32 SpellID, uint16 ZoneID, uint32 G
 		return;
 	}
 
-	if (zone->GetGuildID() == 1 && (zone->GetZoneID() != PendingRezzZoneID || PendingRezzZoneGuildID != 1))
+	if (zone->IsPVPRules() && (zone->GetZoneID() != PendingRezzZoneID || PendingRezzZoneGuildID != zone->GetGuildID()))
 	{
 		Message(Chat::Red, "You cannot be resurrected from outside of this zone. Cancelling pending rez.");
 		PendingRezzZoneID = 0;

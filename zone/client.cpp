@@ -3136,6 +3136,17 @@ void Client::SetPVP(uint8 toggle) {
 }
 
 bool Client::GetGuildInstanceRespawnsEnabled() const { return Zone::GuildInstanceRespawnsEnabledFor(GuildID()); }
+uint32 Client::GetPVPInstanceTarget() const {
+	const auto value = DataBucket::GetData(fmt::format("pvp_instance_target:{}", CharacterID()));
+	if (value.empty() || !Strings::IsNumber(value)) return 0;
+	const uint32 guild_id = Strings::ToUnsignedInt(value);
+	return Zone::GuildPVPInstanceEnabledFor(guild_id) ? guild_id : 0;
+}
+
+void Client::SetPVPInstanceTarget(uint32 guild_id) {
+	DataBucket::SetData(fmt::format("pvp_instance_target:{}", CharacterID()), std::to_string(guild_id), "86400");
+}
+
 bool Client::SetGuildInstanceRespawnsEnabled(bool enabled) {
 	if (GuildID() <= 1 || GuildID() == GUILD_NONE || !RuleB(Quarm, EnableGuildInstanceRespawnControl)) return false;
 	if (GetGuildInstanceRespawnsEnabled() == enabled) return false;
