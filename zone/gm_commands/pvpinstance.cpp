@@ -88,6 +88,15 @@ void command_pvpinstance(Client *c, const Seperator *sep)
 			c->GetCleanName()
 		);
 		worldserver.SendChannelMessage("Druzzil_Ro", ChatChannel_Guild, guild_id, 0, 100, announcement.c_str());
+
+		// Server-wide notice to every player, in the same style as the quake announcement, so other guilds know
+		// the window is open. AccountStatus::Player (0) means all players receive it.
+		const std::string guild_name = guild_mgr.GetGuildNameByID(guild_id);
+		worldserver.SendEmoteMessage(0, 0, AccountStatus::Player, Chat::Red, "%s", fmt::format(
+			"Druzzil Ro's voice echoes in your mind, 'The thread of time frays. <{}> has opened its Plane of Time to strife for the next 24 hours.'",
+			guild_name).c_str());
+		worldserver.SendEmoteMessage(0, 0, AccountStatus::Player, Chat::Yellow, "%s",
+			"Any guild may invade. Use #pvpinstance list to see open windows and #pvpinstance join <guild name> to choose one.");
 		return;
 	}
 
@@ -134,6 +143,7 @@ void command_pvpinstance(Client *c, const Seperator *sep)
 		c->SetPVPInstanceTarget(guild_id);
 		c->Message(Chat::Red, "%s", fmt::format(
 			"You will arrive in {}'s PVP instance when you next enter the Plane of Time. Anyone inside, including their guild and yours, can harm you. "
+			"The normal Plane of Time entry rules still apply at the door (level, zone flag, or a qualifying raid). "
 			"This lasts until their window closes.",
 			guild_mgr.GetGuildNameByID(guild_id)
 		).c_str());
