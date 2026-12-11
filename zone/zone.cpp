@@ -2209,6 +2209,9 @@ void Zone::RefreshGuildPVPInstance()
 			client->Admin() >= RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone)) {
 			continue;
 		}
+		// At the end of a window only invaders are drawn out, so the host's own run is not interrupted.
+		if (!want && !client->IsGuildInstanceVisitor())
+			continue;
 		client->Message(Chat::Red, want
 			? "Druzzil Ro's voice fills your mind. 'This thread of time has been opened to strife. I have drawn you out; enter again at your own risk.'"
 			: "Druzzil Ro's voice fills your mind. 'The thread of time has mended and strife has ended here. I have drawn you out.'");
@@ -2216,6 +2219,10 @@ void Zone::RefreshGuildPVPInstance()
 			client->ClearPVPInvader();   // evicted at the end of the window: nothing left to remember
 		client->MovePCGuildID(Zones::POTRANQUILITY, GUILD_NONE, -4.0f, -191.0f, -628.0f, 149.0f, 1);
 	}
+
+	// Players who stay (the host's own) drop the PVP flag now that the window is over.
+	if (!want)
+		entity_list.TogglePVPForQuake();
 }
 
 bool Zone::GuildInstanceKiteLimitEnabled()

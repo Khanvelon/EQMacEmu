@@ -716,9 +716,7 @@ void Client::CompleteConnect()
 	// access rules as the host). Once the window has ended it is the host's normal instance again, so they are drawn out.
 	if (zone && zone->GetGuildID() > 1 && zone->GetGuildID() != GUILD_NONE &&
 		Zone::IsGuildPVPInstanceZone(zone->GetZoneID()) && !zone->IsGuildPVPInstanceActive() &&
-		GuildID() != zone->GetGuildID() &&
-		!(GetRaid() && GetRaid()->GetLeaderGuildID() == zone->GetGuildID()) &&
-		Admin() < RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone) &&
+		IsGuildInstanceVisitor() &&
 		IsFormerPVPInvader(zone->GetGuildID()))
 	{
 		Message(Chat::Yellow, "The thread of time has mended and the strife here has ended. You are drawn out.");

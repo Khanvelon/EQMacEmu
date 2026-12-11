@@ -3147,6 +3147,17 @@ void Client::MarkPVPInvader(uint32 host_guild_id) {
 	DataBucket::SetData(fmt::format("pvp_instance_invader:{}", CharacterID()), std::to_string(host_guild_id), "604800");
 }
 
+bool Client::IsGuildInstanceVisitor() {
+	return zone && zone->GetGuildID() > 1 && zone->GetGuildID() != GUILD_NONE &&
+		GuildID() != zone->GetGuildID() &&
+		!(GetRaid() && GetRaid()->GetLeaderGuildID() == zone->GetGuildID()) &&
+		Admin() < RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone);
+}
+
+bool Client::IsGuildPVPInvader() {
+	return zone && zone->IsGuildPVPInstanceActive() && IsGuildInstanceVisitor();
+}
+
 void Client::ClearPVPInvader() {
 	DataBucket::DeleteData(fmt::format("pvp_instance_invader:{}", CharacterID()));
 }

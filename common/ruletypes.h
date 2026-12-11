@@ -295,6 +295,7 @@ RULE_INT(Quarm, InstanceMinimumSpawnTime, 64800000, "")
 RULE_BOOL(Quarm, EnableGuildInstanceRespawnControl, false, "")
 RULE_BOOL(Quarm, EnableGuildPVPInstance, false, "Guild leaders may flip their Plane of Time instances into PVP for 24 hours with #pvpinstance start")
 RULE_INT(Quarm, GuildPVPInstanceCooldownHours, 0, "Hours after a PVP window opens before that guild may open another (0 = no cooldown)")
+RULE_BOOL(Quarm, GuildPVPInstanceRequirePhaseThree, true, "A guild may open a PVP window only after its Plane of Time timeline has completed phase 3 in the current cycle")
 RULE_BOOL(Quarm, EnableGuildInstanceKiteLimit, true, "Applies open-world pull-limit and bard settings to Guild 2+ Plane of Power instances using Restore.")
 RULE_BOOL(Quarm, EnableTAKPStackedMobAntiKite, true, "Enables the TAKP stacked-mob teleport, movement interruption, and AI pause behavior.")
 RULE_BOOL(Quarm, EnableQuestBasedXPLimit, true, "Whether or not to enable the Quest XP killswitch. Use on major content launches to avoid abuse.") // Whether or not to enable the Quest XP killswitch. Use on major content launches to avoid abuse.

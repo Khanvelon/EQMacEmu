@@ -45,6 +45,7 @@ public:
 	void SetPVP(bool v);
 	bool GetPVP();
 	bool GetGM();
+	bool IsGuildPVPInvader();
 	void SetBaseClass(int v);
 	void SetBaseRace(int v);
 	void SetBaseGender(int v);

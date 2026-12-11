@@ -95,6 +95,11 @@ bool Lua_Client::GetGM() {
 	return self->GetGM();
 }
 
+bool Lua_Client::IsGuildPVPInvader() {
+	Lua_Safe_Call_Bool();
+	return self->IsGuildPVPInvader();
+}
+
 void Lua_Client::SetBaseClass(int v) {
 	Lua_Safe_Call_Void();
 	self->SetBaseClass(v);
@@ -1504,6 +1509,7 @@ luabind::scope lua_register_client() {
 		.def("SetPVP", (void(Lua_Client::*)(bool))&Lua_Client::SetPVP)
 		.def("GetPVP", (bool(Lua_Client::*)(void))&Lua_Client::GetPVP)
 		.def("GetGM", (bool(Lua_Client::*)(void))&Lua_Client::GetGM)
+		.def("IsGuildPVPInvader", (bool(Lua_Client::*)(void))&Lua_Client::IsGuildPVPInvader)
 		.def("SetBaseClass", (void(Lua_Client::*)(int))&Lua_Client::SetBaseClass)
 		.def("SetBaseRace", (void(Lua_Client::*)(int))&Lua_Client::SetBaseRace)
 		.def("SetBaseGender", (void(Lua_Client::*)(int))&Lua_Client::SetBaseGender)

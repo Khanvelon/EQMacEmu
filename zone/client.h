@@ -433,6 +433,10 @@ public:
 	void MarkPVPInvader(uint32 host_guild_id);
 	bool IsFormerPVPInvader(uint32 host_guild_id) const;
 	void ClearPVPInvader();
+	// A visitor to a guild instance: not in the instance's guild, not in a raid led by that guild, and not staff.
+	bool IsGuildInstanceVisitor();
+	// A visitor to a guild instance whose PVP window is open right now. Exposed to Lua for the Plane of Time scripts.
+	bool IsGuildPVPInvader();
 	bool SetGuildInstanceRespawnsEnabled(bool enabled);
 	inline bool GetGM() const { return m_pp.gm != 0; }
 

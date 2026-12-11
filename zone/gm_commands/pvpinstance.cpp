@@ -26,7 +26,7 @@ constexpr int PVP_INSTANCE_SECONDS = 24 * 60 * 60;
 
 void PVPInstanceUsage(Client *c)
 {
-	c->Message(Chat::White, "#pvpinstance start - (guild leader) open a 24 hour PVP window for your guild's Plane of Time instances. It cannot be ended early.");
+	c->Message(Chat::White, "#pvpinstance start - (guild leader) open a 24 hour PVP window for your guild's Plane of Time instances, once phase 3 of the current cycle is complete. It asks for confirmation and cannot be ended early.");
 	c->Message(Chat::White, "#pvpinstance list - show guilds whose PVP window is open");
 	c->Message(Chat::White, "#pvpinstance join <guild name> - choose a PVP instance to enter. Enter Plane of Time as usual; you will arrive in that guild's instance.");
 }
@@ -34,6 +34,40 @@ void PVPInstanceUsage(Client *c)
 std::string PVPInstanceTimeLeft(uint32 seconds)
 {
 	return fmt::format("{}h {}m", seconds / 3600, (seconds % 3600) / 60);
+}
+
+// The Plane of Time controller (NPC 223077 in potimeb) keeps each guild's timeline in quest globals. When the final
+// phase 3 pair falls it marks the guild's fixed cycle as a checkpoint: "<started>;<ends>;<1 or 0>".
+// A guild may open a PVP window only while its current cycle has that checkpoint (rule GuildPVPInstanceRequirePhaseThree).
+constexpr uint32 PVP_TIME_CONTROLLER_NPC = 223077;
+constexpr uint32 PVP_TIME_CONTROLLER_ZONE = 223;
+
+bool GuildTimeCheckpointReached(uint32 guild_id)
+{
+	auto results = database.QueryDatabase(fmt::format(
+		"SELECT c.`value` FROM `quest_globals` g JOIN `quest_globals` c "
+		"ON c.`charid` = g.`charid` AND c.`npcid` = g.`npcid` AND c.`zoneid` = g.`zoneid` "
+		"AND c.`name` = CONCAT('time_cycle_', SUBSTRING(g.`name`, 12)) "
+		"WHERE g.`charid` = 0 AND g.`npcid` = {} AND g.`zoneid` = {} "
+		"AND g.`name` LIKE 'time_guild_%' AND g.`value` = '{}' "
+		"AND (g.`expdate` = 0 OR g.`expdate` IS NULL OR g.`expdate` > UNIX_TIMESTAMP()) "
+		"AND (c.`expdate` = 0 OR c.`expdate` IS NULL OR c.`expdate` > UNIX_TIMESTAMP())",
+		PVP_TIME_CONTROLLER_NPC, PVP_TIME_CONTROLLER_ZONE, guild_id
+	));
+	if (!results.Success()) {
+		return false;
+	}
+
+	const long long now = static_cast<long long>(time(nullptr));
+	for (auto row : results) {
+		unsigned long long started = 0, ends = 0;
+		int checkpoint = 0;
+		if (row[0] && sscanf(row[0], "%llu;%llu;%d", &started, &ends, &checkpoint) == 3 &&
+			checkpoint == 1 && static_cast<long long>(ends) > now) {
+			return true;
+		}
+	}
+	return false;
 }
 }
 
@@ -72,6 +106,18 @@ void command_pvpinstance(Client *c, const Seperator *sep)
 				"Your guild must wait {} before opening another PVP window.",
 				PVPInstanceTimeLeft(Strings::ToUnsignedInt(DataBucket::GetDataRemaining(cooldown_key)))
 			).c_str());
+			return;
+		}
+
+		if (RuleB(Quarm, GuildPVPInstanceRequirePhaseThree) && !GuildTimeCheckpointReached(guild_id)) {
+			c->Message(Chat::Red, "Your guild must complete phase 3 of its current Plane of Time cycle before it can open a PVP window.");
+			return;
+		}
+
+		if (Strings::ToLower(sep->arg[2]) != "confirm") {
+			c->Message(Chat::Yellow, "Opening a PVP window cannot be undone and lasts 24 hours. Anyone may invade, and anyone inside can harm anyone else, including your own guild.");
+			c->Message(Chat::Yellow, "Everyone now inside your guild's Plane of Time, including your own raid, will be drawn out to Plane of Tranquility within seconds and must re-enter. Time B ends an attempt that stays empty for 10 minutes.");
+			c->Message(Chat::Yellow, "To open the window, type: #pvpinstance start confirm");
 			return;
 		}
 
