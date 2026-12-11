@@ -3137,6 +3137,7 @@ void Client::SetPVP(uint8 toggle) {
 
 bool Client::GetGuildInstanceRespawnsEnabled() const { return Zone::GuildInstanceRespawnsEnabledFor(GuildID()); }
 uint32 Client::GetPVPInstanceTarget() const {
+	if (!RuleB(Quarm, EnableGuildPVPInstance)) return 0;   // feature off: no lookup, no effect
 	const auto value = DataBucket::GetData(fmt::format("pvp_instance_target:{}", CharacterID()));
 	if (value.empty() || !Strings::IsNumber(value)) return 0;
 	const uint32 guild_id = Strings::ToUnsignedInt(value);

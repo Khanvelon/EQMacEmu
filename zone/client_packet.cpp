@@ -714,7 +714,7 @@ void Client::CompleteConnect()
 
 	// An invader who camped in a guild's PVP instance may return to it while the window is open (same instance, same
 	// access rules as the host). Once the window has ended it is the host's normal instance again, so they are drawn out.
-	if (zone && zone->GetGuildID() > 1 && zone->GetGuildID() != GUILD_NONE &&
+	if (RuleB(Quarm, EnableGuildPVPInstance) && zone && zone->GetGuildID() > 1 && zone->GetGuildID() != GUILD_NONE &&
 		Zone::IsGuildPVPInstanceZone(zone->GetZoneID()) && !zone->IsGuildPVPInstanceActive() &&
 		IsGuildInstanceVisitor() &&
 		IsFormerPVPInvader(zone->GetGuildID()))
