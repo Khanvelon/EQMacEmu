@@ -863,6 +863,29 @@ bool lua_guild_one_raid_window_open() {
 	return zone && zone->GuildOneRaidWindowOpen();
 }
 
+// Guild PVP window, for the Plane of Time scripts.
+std::string lua_get_guild_pvp_state() {
+	if (!zone) return "none";
+	switch (zone->GetGuildPVPState()) {
+		case GuildPVPState::Challenge: return "challenge";
+		case GuildPVPState::Held: return "held";
+		case GuildPVPState::Claimed: return "claimed";
+		default: return "none";
+	}
+}
+
+int lua_guild_pvp_win_count() {
+	return RuleI(Quarm, GuildPVPInvaderWinCount);
+}
+
+bool lua_guild_pvp_claim() {
+	return zone && zone->ClaimGuildPVPInstance();
+}
+
+bool lua_guild_pvp_penalty_active() {
+	return zone && Zone::GuildPVPPenaltyActiveFor(zone->GetGuildID());
+}
+
 const char *lua_get_zone_long_name() {
 	if(!zone)
 		return "";
@@ -1588,6 +1611,10 @@ luabind::scope lua_register_general() {
 		luabind::def("get_zone_id", &lua_get_zone_id),
 		luabind::def("get_zone_guild_id", &lua_get_zone_guild_id),
 		luabind::def("guild_one_raid_window_open", &lua_guild_one_raid_window_open),
+		luabind::def("get_guild_pvp_state", &lua_get_guild_pvp_state),
+		luabind::def("guild_pvp_win_count", &lua_guild_pvp_win_count),
+		luabind::def("guild_pvp_claim", &lua_guild_pvp_claim),
+		luabind::def("guild_pvp_penalty_active", &lua_guild_pvp_penalty_active),
 		luabind::def("get_zone_long_name", &lua_get_zone_long_name),
 		luabind::def("get_zone_short_name", &lua_get_zone_short_name),
 		luabind::def("get_zone_weather", &lua_get_zone_weather),

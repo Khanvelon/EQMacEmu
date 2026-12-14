@@ -715,11 +715,11 @@ void Client::CompleteConnect()
 	// An invader who camped in a guild's PVP instance may return to it while the window is open (same instance, same
 	// access rules as the host). Once the window has ended it is the host's normal instance again, so they are drawn out.
 	if (RuleB(Quarm, EnableGuildPVPInstance) && zone && zone->GetGuildID() > 1 && zone->GetGuildID() != GUILD_NONE &&
-		Zone::IsGuildPVPInstanceZone(zone->GetZoneID()) && !zone->IsGuildPVPInstanceActive() &&
+		Zone::IsGuildPVPInstanceZone(zone->GetZoneID()) && !zone->GuildPVPInvadersWelcome() &&
 		IsGuildInstanceVisitor() &&
 		IsFormerPVPInvader(zone->GetGuildID()))
 	{
-		Message(Chat::Yellow, "The thread of time has mended and the strife here has ended. You are drawn out.");
+		Message(Chat::Yellow, "The thread of time has mended and invaders are no longer welcome here. You are drawn out.");
 		ClearPVPInvader();
 		ReturnToTranquility();
 		return;

@@ -3159,6 +3159,20 @@ bool Client::IsGuildPVPInvader() {
 	return zone && zone->IsGuildPVPInstanceActive() && IsGuildInstanceVisitor();
 }
 
+void Client::MarkPVPClaimInvader(uint32 host_guild_id) {
+	DataBucket::SetData(fmt::format("pvp_instance_marked:{}", CharacterID()), std::to_string(host_guild_id), "86400");
+	pvp_marked = 1;
+}
+
+bool Client::IsPVPMarkedInvader() {
+	if (!zone || !zone->IsGuildPVPClaimed()) return false;
+	if (pvp_marked < 0) {
+		const auto value = DataBucket::GetData(fmt::format("pvp_instance_marked:{}", CharacterID()));
+		pvp_marked = (!value.empty() && Strings::IsNumber(value) && Strings::ToUnsignedInt(value) == zone->GetGuildID()) ? 1 : 0;
+	}
+	return pvp_marked == 1;
+}
+
 void Client::ClearPVPInvader() {
 	DataBucket::DeleteData(fmt::format("pvp_instance_invader:{}", CharacterID()));
 }

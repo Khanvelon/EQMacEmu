@@ -140,6 +140,10 @@ struct NPCType;
 struct ServerZoneIncomingClient_Struct;
 class MobMovementManager;
 
+// A guild's PVP window. Challenge: the first hour, other guilds may invade. Then Held (the host kept its thread of time)
+// or Claimed (invaders took it). None: no window.
+enum class GuildPVPState : uint8 { None, Challenge, Held, Claimed };
+
 class Zone
 {
 public:
@@ -158,14 +162,22 @@ public:
 	bool	SaveZoneCFG();
 	bool	IsLoaded();
 	bool	IsPVPZone() { return pvpzone; }
-	// True in the shared PVP instance (guild 1) and in a guild's Plane of Time instance while that guild's 24h PVP window is open.
-	// Use this instead of GetGuildID() == 1 wherever player-vs-player rules should apply.
-	bool	IsPVPRules() const { return guildid == 1 || guild_pvp_instance_active; }
-	// True only inside a guild's Plane of Time instance while that guild's PVP window is open.
-	// While true, the guild-membership raid requirements are not applied, so invaders may stay.
-	bool	IsGuildPVPInstanceActive() const { return guild_pvp_instance_active; }
+	// True in the shared PVP instance (guild 1) and in a guild's Plane of Time instance while its PVP window calls for combat
+	// rules (the challenge, a claim, and optionally the held instance). Use this instead of GetGuildID() == 1 for PVP rules.
+	bool	IsPVPRules() const { return guildid == 1 || guild_pvp_window_combat; }
+	GuildPVPState GetGuildPVPState() const { return guild_pvp_state; }
+	// A window is open in any state.
+	bool	IsGuildPVPInstanceActive() const { return guild_pvp_state != GuildPVPState::None; }
+	bool	IsGuildPVPClaimed() const { return guild_pvp_state == GuildPVPState::Claimed; }
+	bool	IsGuildPVPHeld() const { return guild_pvp_state == GuildPVPState::Held; }
+	// Invaders may enter and stay only during the challenge and after they have claimed the instance.
+	bool	GuildPVPInvadersWelcome() const { return guild_pvp_state == GuildPVPState::Challenge || guild_pvp_state == GuildPVPState::Claimed; }
 	static bool IsGuildPVPInstanceZone(uint32 zone_id);
-	static bool GuildPVPInstanceEnabledFor(uint32 guild_id);
+	static GuildPVPState GuildPVPStateFor(uint32 guild_id);
+	static bool GuildPVPInstanceEnabledFor(uint32 guild_id);   // invaders welcome right now
+	static bool GuildPVPPenaltyActiveFor(uint32 guild_id);
+	void	ApplyGuildPVPState(GuildPVPState new_state, bool transition);
+	bool	ClaimGuildPVPInstance();
 	void	RefreshGuildPVPInstance();
 	inline const char*	GetLongName()	{ return long_name; }
 	inline const char*	GetFileName()	{ return file_name; }
@@ -367,7 +379,8 @@ public:
 	uint32 open_world_raid_spawns_started_at = 0;
 	uint32 guild_one_quake_scope_refresh = 0;
 	bool guild_one_quake_enabled = false;
-	bool guild_pvp_instance_active = false;
+	GuildPVPState guild_pvp_state = GuildPVPState::None;
+	bool guild_pvp_window_combat = false;
 	uint32 guild_pvp_instance_refresh = 0;
 
 	uint8 loglevelvar;

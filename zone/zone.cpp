@@ -1209,11 +1209,10 @@ bool Zone::Init(bool is_static) {
 		pvpzone = true;
 		reducedspawntimers = false;
 	}
-	else if (IsGuildPVPInstanceZone(GetZoneID()) && GuildPVPInstanceEnabledFor(guildid))
+	else if (IsGuildPVPInstanceZone(GetZoneID()))
 	{
-		// Booted while the owning guild's PVP window is open (e.g. zone restart).
-		guild_pvp_instance_active = true;
-		pvpzone = true;
+		// Booted while the owning guild's PVP window is open (e.g. zone restart): start in the window's current state.
+		ApplyGuildPVPState(GuildPVPStateFor(guildid), false);
 	}
 
 	if (RuleManager::Instance()->GetActiveRulesetID() != default_ruleset)
@@ -2161,12 +2160,12 @@ void Zone::SetGuildInstanceRespawnsEnabled(uint32 target_guild_id, bool enabled,
 // The only shared state is the data bucket "guild_pvp_instance:<guild_id>", which expires by itself.
 bool Zone::LootLockoutsEnabled() const
 {
-	return guildid != GUILD_NONE && guildid != 1 && !guild_pvp_instance_active;
+	return guildid != GUILD_NONE && guildid != 1 && guild_pvp_state == GuildPVPState::None;
 }
 
 uint16 Zone::CorpseGraveyardMinutes()
 {
-	return guild_pvp_instance_active ? static_cast<uint16>(RuleI(Quarm, PVPInstanceGraveyardTime)) : m_graveyard_timer;
+	return guild_pvp_window_combat ? static_cast<uint16>(RuleI(Quarm, PVPInstanceGraveyardTime)) : m_graveyard_timer;
 }
 
 bool Zone::IsGuildPVPInstanceZone(uint32 zone_id)
@@ -2174,16 +2173,114 @@ bool Zone::IsGuildPVPInstanceZone(uint32 zone_id)
 	return zone_id == Zones::POTIMEA || zone_id == Zones::POTIMEB;
 }
 
+// A window is a set of data buckets that expire by themselves:
+//   guild_pvp_instance:<guild>    the window is open (24 hours)
+//   guild_pvp_challenge:<guild>   the challenge period (first GuildPVPChallengeMinutes minutes)
+//   guild_pvp_claim:<guild>       the invaders won (set by the Plane of Time scripts through eq.guild_pvp_claim())
+// Window open and challenge running = Challenge. Window open and claimed = Claimed. Window open and neither = Held.
+GuildPVPState Zone::GuildPVPStateFor(uint32 guild_id)
+{
+	if (guild_id <= 1 || guild_id == GUILD_NONE || !RuleB(Quarm, EnableGuildPVPInstance))
+		return GuildPVPState::None;
+
+	// GetData ignores expired buckets, so no cleanup is needed.
+	if (DataBucket::GetData(fmt::format("guild_pvp_instance:{}", guild_id)).empty())
+		return GuildPVPState::None;
+	if (!DataBucket::GetData(fmt::format("guild_pvp_claim:{}", guild_id)).empty())
+		return GuildPVPState::Claimed;
+	if (!DataBucket::GetData(fmt::format("guild_pvp_challenge:{}", guild_id)).empty())
+		return GuildPVPState::Challenge;
+	return GuildPVPState::Held;
+}
+
 bool Zone::GuildPVPInstanceEnabledFor(uint32 guild_id)
+{
+	const auto state = GuildPVPStateFor(guild_id);
+	return state == GuildPVPState::Challenge || state == GuildPVPState::Claimed;
+}
+
+bool Zone::GuildPVPPenaltyActiveFor(uint32 guild_id)
 {
 	if (guild_id <= 1 || guild_id == GUILD_NONE || !RuleB(Quarm, EnableGuildPVPInstance))
 		return false;
-
-	// GetData ignores expired buckets, so no cleanup is needed.
-	return !DataBucket::GetData(fmt::format("guild_pvp_instance:{}", guild_id)).empty();
+	return !DataBucket::GetData(fmt::format("guild_pvp_penalty:{}", guild_id)).empty();
 }
 
-// Called from Zone::Process. Polls the bucket every few seconds (same pattern as GuildOneQuakeEnabled).
+// Called by the Plane of Time scripts (eq.guild_pvp_claim) when invaders complete a Phase 1 trial with enough of them
+// alive. Records the claim and the host's penalty, and applies the new state on the next tick.
+bool Zone::ClaimGuildPVPInstance()
+{
+	if (guildid <= 1 || guildid == GUILD_NONE || guild_pvp_state != GuildPVPState::Challenge)
+		return false;
+	if (GuildPVPStateFor(guildid) != GuildPVPState::Challenge)   // the challenge may really have ended already
+		return false;
+
+	DataBucket::SetData(fmt::format("guild_pvp_claim:{}", guildid), "1", std::to_string(24 * 60 * 60));
+	const int penalty_hours = RuleI(Quarm, GuildPVPClaimPenaltyHours);
+	if (penalty_hours > 0)
+		DataBucket::SetData(fmt::format("guild_pvp_penalty:{}", guildid), "1", std::to_string(penalty_hours * 3600));
+	guild_pvp_instance_refresh = 0;
+	return true;
+}
+
+void Zone::ApplyGuildPVPState(GuildPVPState new_state, bool transition)
+{
+	const GuildPVPState old_state = guild_pvp_state;
+	guild_pvp_state = new_state;
+	guild_pvp_window_combat = new_state == GuildPVPState::Challenge || new_state == GuildPVPState::Claimed ||
+		(new_state == GuildPVPState::Held && RuleB(Quarm, GuildPVPHeldCombatRules));
+	// Leave pvpzone alone when no window is involved, so a zone with no window behaves exactly as before.
+	if (new_state != GuildPVPState::None || old_state != GuildPVPState::None)
+		pvpzone = guild_pvp_window_combat;
+
+	if (!transition || old_state == new_state)
+		return;
+
+	const bool opened = old_state == GuildPVPState::None && new_state == GuildPVPState::Challenge;
+
+	std::list<Client*> clients;
+	entity_list.GetClientList(clients);
+	for (auto* client : clients) {
+		if (!client)
+			continue;
+		client->pvp_marked = -1;   // forget any earlier marking; it is read again when needed
+		if (client->Admin() >= RuleI(GM, MinStatusToZoneAnywhere) ||
+			client->Admin() >= RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone)) {
+			continue;
+		}
+		if (new_state == GuildPVPState::Claimed) {
+			// The invaders present when they take the thread of time become the marked invaders anyone may fight.
+			if (client->IsGuildInstanceVisitor())
+				client->MarkPVPClaimInvader(GetGuildID());
+			continue;
+		}
+		// A window opening draws everyone out so they re-enter under the new rules. A held or ended window draws out
+		// invaders only, so the host's own run is not interrupted.
+		if (!opened && !client->IsGuildInstanceVisitor())
+			continue;
+		client->Message(Chat::Red, "%s", opened
+			? "Druzzil Ro's voice fills your mind. 'This thread of time has been opened to strife. I have drawn you out; enter again at your own risk.'"
+			: new_state == GuildPVPState::Held
+				? "Druzzil Ro's voice fills your mind. 'The host has held its thread of time. Invaders are barred. I have drawn you out.'"
+				: "Druzzil Ro's voice fills your mind. 'The thread of time has mended and strife has ended here. I have drawn you out.'");
+		if (!opened)
+			client->ClearPVPInvader();   // evicted: nothing left to remember
+		client->MovePCGuildID(Zones::POTRANQUILITY, GUILD_NONE, -4.0f, -191.0f, -628.0f, 149.0f, 1);
+	}
+
+	// One announcement per claim: only the Time B instance speaks.
+	if (new_state == GuildPVPState::Claimed && GetZoneID() == Zones::POTIMEB) {
+		worldserver.SendEmoteMessage(0, 0, AccountStatus::Player, Chat::Red, "%s", fmt::format(
+			"Druzzil Ro's voice echoes in your mind, 'The invaders have seized the thread of time of <{}>! Any who dare may enter and hunt them.'",
+			guild_mgr.GetGuildNameByID(GetGuildID())).c_str());
+	}
+
+	// Players who stay (and everyone after a claim) get their PVP flag set or cleared to match the new state.
+	if (!opened)
+		entity_list.TogglePVPForQuake();
+}
+
+// Called from Zone::Process. Polls the buckets every few seconds (same pattern as GuildOneQuakeEnabled).
 void Zone::RefreshGuildPVPInstance()
 {
 	if (GetGuildID() <= 1 || GetGuildID() == GUILD_NONE || !IsGuildPVPInstanceZone(GetZoneID()))
@@ -2194,35 +2291,10 @@ void Zone::RefreshGuildPVPInstance()
 		return;
 	guild_pvp_instance_refresh = now + 5;
 
-	const bool want = GuildPVPInstanceEnabledFor(GetGuildID());
-	if (want == guild_pvp_instance_active)
+	const GuildPVPState want = GuildPVPStateFor(GetGuildID());
+	if (want == guild_pvp_state)
 		return;
-
-	guild_pvp_instance_active = want;
-	pvpzone = want;
-
-	// The client only receives its PVP rules when it zones in, so everyone re-enters under the new rules.
-	std::list<Client*> clients;
-	entity_list.GetClientList(clients);
-	for (auto* client : clients) {
-		if (!client || client->Admin() >= RuleI(GM, MinStatusToZoneAnywhere) ||
-			client->Admin() >= RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone)) {
-			continue;
-		}
-		// At the end of a window only invaders are drawn out, so the host's own run is not interrupted.
-		if (!want && !client->IsGuildInstanceVisitor())
-			continue;
-		client->Message(Chat::Red, want
-			? "Druzzil Ro's voice fills your mind. 'This thread of time has been opened to strife. I have drawn you out; enter again at your own risk.'"
-			: "Druzzil Ro's voice fills your mind. 'The thread of time has mended and strife has ended here. I have drawn you out.'");
-		if (!want)
-			client->ClearPVPInvader();   // evicted at the end of the window: nothing left to remember
-		client->MovePCGuildID(Zones::POTRANQUILITY, GUILD_NONE, -4.0f, -191.0f, -628.0f, 149.0f, 1);
-	}
-
-	// Players who stay (the host's own) drop the PVP flag now that the window is over.
-	if (!want)
-		entity_list.TogglePVPForQuake();
+	ApplyGuildPVPState(want, true);
 }
 
 bool Zone::GuildInstanceKiteLimitEnabled()

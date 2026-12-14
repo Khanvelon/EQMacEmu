@@ -437,6 +437,11 @@ public:
 	bool IsGuildInstanceVisitor();
 	// A visitor to a guild instance whose PVP window is open right now. Exposed to Lua for the Plane of Time scripts.
 	bool IsGuildPVPInvader();
+	// While invaders hold a guild's thread of time (claimed), the invaders present at the claim are marked. Marked players and
+	// everyone else may fight each other; no one else may fight (see Mob::IsAttackAllowed).
+	void MarkPVPClaimInvader(uint32 host_guild_id);
+	bool IsPVPMarkedInvader();
+	int8 pvp_marked = -1;   // cache for IsPVPMarkedInvader(): -1 not read yet, 0 no, 1 yes
 	bool SetGuildInstanceRespawnsEnabled(bool enabled);
 	inline bool GetGM() const { return m_pp.gm != 0; }
 
