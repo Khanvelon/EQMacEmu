@@ -23,13 +23,12 @@ extern WorldServer worldserver;
 //   Challenge  the first hour. Other guilds may invade. Invaders win by completing any Phase 1 trial with enough of them
 //              alive in its lane (decided by the Plane of Time controller script, which calls eq.guild_pvp_claim()).
 //   Held       the host kept its thread of time: invaders are barred, double loot rolls for the rest of the window.
-//   Claimed    the invaders won: the instance opens to anyone, the invaders present are marked and may be fought by anyone,
-//              and the host cannot start a new attempt for a while (guild_pvp_penalty).
+//   Claimed    the invaders won: the instance is an open PVP free-for-all that anyone may enter, and the host cannot start a
+//              new attempt for a while (guild_pvp_penalty).
 //
 // Other buckets:
 //   guild_pvp_instance_cd:<guild_id>     optional cooldown, see Quarm:GuildPVPInstanceCooldownHours
 //   pvp_instance_target:<character_id>   guild a player has chosen to enter, see Client::GetPVPInstanceTarget()
-//   pvp_instance_marked:<character_id>   marked invader of a claimed instance, see Client::IsPVPMarkedInvader()
 
 namespace {
 constexpr int PVP_INSTANCE_SECONDS = 24 * 60 * 60;
@@ -170,7 +169,7 @@ const char *PVPStateLabel(GuildPVPState state)
 	switch (state) {
 		case GuildPVPState::Challenge: return "challenge - invaders welcome";
 		case GuildPVPState::Held: return "held by the host - closed to invaders";
-		case GuildPVPState::Claimed: return "claimed by invaders - open to anyone";
+		case GuildPVPState::Claimed: return "claimed by invaders - open PVP free-for-all";
 		default: return "closed";
 	}
 }
@@ -235,7 +234,7 @@ void command_pvpinstance(Client *c, const Seperator *sep)
 				challenge_minutes
 			).c_str());
 			c->Message(Chat::Yellow, "%s", fmt::format(
-				"If you hold them off, invaders are barred and your instance is yours alone with double loot rolls. If they win, your instance opens to anyone, the invaders are marked as targets, and your guild cannot start a new attempt for {} hours.",
+				"If you hold them off, invaders are barred and your instance is yours alone with double loot rolls. If they win, your instance becomes an open PVP free-for-all that anyone may enter, and your guild cannot start a new attempt for {} hours.",
 				RuleI(Quarm, GuildPVPClaimPenaltyHours)
 			).c_str());
 			c->Message(Chat::Yellow, "Everyone now inside your guild's Plane of Time, including your own raid, will be drawn out to Plane of Tranquility within seconds and must re-enter. Time B ends an attempt that stays empty for 10 minutes.");
@@ -243,10 +242,8 @@ void command_pvpinstance(Client *c, const Seperator *sep)
 			return;
 		}
 
-		// Forget any earlier window's claim and markings, then open the window and its challenge period.
+		// Forget any earlier window's claim, then open the window and its challenge period.
 		DataBucket::DeleteData(fmt::format("guild_pvp_claim:{}", guild_id));
-		database.QueryDatabase(fmt::format(
-			"DELETE FROM `data_buckets` WHERE `key` LIKE 'pvp_instance_marked:%' AND `value` = '{}'", guild_id));
 		DataBucket::SetData(key, c->GetCleanName(), std::to_string(PVP_INSTANCE_SECONDS));
 		DataBucket::SetData(fmt::format("guild_pvp_challenge:{}", guild_id), "1", std::to_string(challenge_minutes * 60));
 
@@ -332,7 +329,7 @@ void command_pvpinstance(Client *c, const Seperator *sep)
 			guild_mgr.GetGuildNameByID(guild_id),
 			state == GuildPVPState::Challenge
 				? "You may fight the host and anyone else inside. Complete a Phase 1 trial with enough invaders alive to take their thread of time."
-				: "Invaders hold this instance. The marked invaders can be hunted by anyone, and may fight back."
+				: "Invaders took this instance. It is an open PVP free-for-all: anyone inside can fight anyone."
 		).c_str());
 		return;
 	}

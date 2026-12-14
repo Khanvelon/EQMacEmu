@@ -1024,10 +1024,6 @@ bool Mob::IsAttackAllowed(Mob *target, bool isSpellAttack, int16 spellid)
 				c1 = mob1->CastToClient();
 				c2 = mob2->CastToClient();
 
-				// While invaders hold a guild's thread of time, a fight needs exactly one marked invader on the two sides.
-				if (zone && zone->IsGuildPVPClaimed() && c1->IsPVPMarkedInvader() == c2->IsPVPMarkedInvader())
-					return false;
-
 				if	// if both are pvp they can fight
 				(
 					(bool)c1->GetPVP() &&

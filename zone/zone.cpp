@@ -2243,17 +2243,12 @@ void Zone::ApplyGuildPVPState(GuildPVPState new_state, bool transition)
 	for (auto* client : clients) {
 		if (!client)
 			continue;
-		client->pvp_marked = -1;   // forget any earlier marking; it is read again when needed
 		if (client->Admin() >= RuleI(GM, MinStatusToZoneAnywhere) ||
 			client->Admin() >= RuleI(Quarm, MinStatusToZoneIntoAnyGuildZone)) {
 			continue;
 		}
-		if (new_state == GuildPVPState::Claimed) {
-			// The invaders present when they take the thread of time become the marked invaders anyone may fight.
-			if (client->IsGuildInstanceVisitor())
-				client->MarkPVPClaimInvader(GetGuildID());
-			continue;
-		}
+		if (new_state == GuildPVPState::Claimed)
+			continue;   // an open free-for-all: nobody is drawn out
 		// A window opening draws everyone out so they re-enter under the new rules. A held or ended window draws out
 		// invaders only, so the host's own run is not interrupted.
 		if (!opened && !client->IsGuildInstanceVisitor())
@@ -2271,7 +2266,7 @@ void Zone::ApplyGuildPVPState(GuildPVPState new_state, bool transition)
 	// One announcement per claim: only the Time B instance speaks.
 	if (new_state == GuildPVPState::Claimed && GetZoneID() == Zones::POTIMEB) {
 		worldserver.SendEmoteMessage(0, 0, AccountStatus::Player, Chat::Red, "%s", fmt::format(
-			"Druzzil Ro's voice echoes in your mind, 'The invaders have seized the thread of time of <{}>! Any who dare may enter and hunt them.'",
+			"Druzzil Ro's voice echoes in your mind, 'The invaders have seized the thread of time of <{}>! It is now an open PVP free-for-all for any who dare enter.'",
 			guild_mgr.GetGuildNameByID(GetGuildID())).c_str());
 	}
 
